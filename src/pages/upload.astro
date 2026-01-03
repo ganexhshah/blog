@@ -1,0 +1,523 @@
+---
+import { SITE } from '@/consts'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Image Upload - {SITE.title}</title>
+  </head>
+  <body>
+    <div class="container">
+      <div class="upload-box">
+        <h1>📸 Upload Image to Cloudinary</h1>
+        <p class="subtitle">Upload your image and get the direct link</p>
+
+        <div class="upload-area" id="uploadArea">
+          <input
+            type="file"
+            id="fileInput"
+            accept="image/*"
+            multiple
+            style="display: none;"
+          />
+          <div class="upload-content">
+            <svg
+              width="64"
+              height="64"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <p class="upload-text">Click to upload or drag and drop</p>
+            <p class="upload-hint">PNG, JPG, GIF up to 5MB (Multiple files supported)</p>
+          </div>
+        </div>
+
+        <div id="preview" style="display: none;">
+          <div id="previewGrid" class="preview-grid"></div>
+          <button id="uploadBtn" class="btn-upload">Upload All to Cloudinary</button>
+        </div>
+
+        <div id="result" style="display: none;">
+          <div class="success-message">
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <h2>Upload Successful!</h2>
+            <p class="upload-count" id="uploadCount"></p>
+          </div>
+
+          <div id="resultsContainer" class="results-container"></div>
+
+          <button id="uploadAnother" class="btn-secondary">
+            Upload More Images
+          </button>
+        </div>
+
+        <div id="loading" style="display: none;">
+          <div class="spinner"></div>
+          <p>Uploading to Cloudinary...</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:5000/api'
+      const uploadArea = document.getElementById('uploadArea')
+      const fileInput = document.getElementById('fileInput')
+      const preview = document.getElementById('preview')
+      const previewGrid = document.getElementById('previewGrid')
+      const uploadBtn = document.getElementById('uploadBtn')
+      const result = document.getElementById('result')
+      const loading = document.getElementById('loading')
+      const resultsContainer = document.getElementById('resultsContainer')
+      const uploadCount = document.getElementById('uploadCount')
+      const uploadAnother = document.getElementById('uploadAnother')
+
+      let selectedFiles = []
+
+      // Click to upload
+      uploadArea.addEventListener('click', () => fileInput.click())
+
+      // Drag and drop
+      uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        uploadArea.style.borderColor = '#3b82f6'
+        uploadArea.style.background = '#eff6ff'
+      })
+
+      uploadArea.addEventListener('dragleave', () => {
+        uploadArea.style.borderColor = '#d1d5db'
+        uploadArea.style.background = 'white'
+      })
+
+      uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault()
+        uploadArea.style.borderColor = '#d1d5db'
+        uploadArea.style.background = 'white'
+
+        const files = Array.from(e.dataTransfer.files).filter((f) =>
+          f.type.startsWith('image/')
+        )
+        if (files.length > 0) {
+          handleFilesSelect(files)
+        }
+      })
+
+      fileInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files)
+        if (files.length > 0) handleFilesSelect(files)
+      })
+
+      function handleFilesSelect(files) {
+        selectedFiles = files
+        previewGrid.innerHTML = ''
+
+        files.forEach((file, index) => {
+          const reader = new FileReader()
+          reader.onload = (e) => {
+            const div = document.createElement('div')
+            div.className = 'preview-item'
+            div.innerHTML = `
+              <img src="${e.target.result}" alt="Preview ${index + 1}" />
+              <button class="remove-btn" onclick="removeFile(${index})">×</button>
+            `
+            previewGrid.appendChild(div)
+          }
+          reader.readAsDataURL(file)
+        })
+
+        uploadArea.style.display = 'none'
+        preview.style.display = 'block'
+      }
+
+      window.removeFile = (index) => {
+        selectedFiles = selectedFiles.filter((_, i) => i !== index)
+        if (selectedFiles.length === 0) {
+          reset()
+        } else {
+          handleFilesSelect(selectedFiles)
+        }
+      }
+
+      uploadBtn.addEventListener('click', async () => {
+        if (selectedFiles.length === 0) return
+
+        preview.style.display = 'none'
+        loading.style.display = 'block'
+        loading.querySelector('p').textContent = `Uploading 0/${selectedFiles.length} images...`
+
+        const uploadedImages = []
+
+        for (let i = 0; i < selectedFiles.length; i++) {
+          const formData = new FormData()
+          formData.append('image', selectedFiles[i])
+
+          loading.querySelector(
+            'p'
+          ).textContent = `Uploading ${i + 1}/${selectedFiles.length} images...`
+
+          try {
+            const response = await fetch(`${API_URL}/upload`, {
+              method: 'POST',
+              body: formData,
+            })
+            const data = await response.json()
+
+            if (data.success) {
+              uploadedImages.push({
+                url: data.data.url,
+                name: selectedFiles[i].name,
+              })
+            }
+          } catch (error) {
+            console.error('Upload failed for', selectedFiles[i].name)
+          }
+        }
+
+        loading.style.display = 'none'
+
+        if (uploadedImages.length > 0) {
+          displayResults(uploadedImages)
+        } else {
+          alert('All uploads failed. Make sure backend is running.')
+          reset()
+        }
+      })
+
+      function displayResults(images) {
+        uploadCount.textContent = `${images.length} image${images.length > 1 ? 's' : ''} uploaded successfully!`
+
+        resultsContainer.innerHTML = images
+          .map(
+            (img, index) => `
+          <div class="result-item">
+            <img src="${img.url}" alt="${img.name}" />
+            <div class="result-info">
+              <p class="image-name">${img.name}</p>
+              <div class="url-input-group">
+                <input type="text" value="${img.url}" readonly id="url-${index}" />
+                <button class="btn-copy" onclick="copyUrl(${index})">Copy</button>
+              </div>
+            </div>
+          </div>
+        `
+          )
+          .join('')
+
+        result.style.display = 'block'
+      }
+
+      window.copyUrl = (index) => {
+        const input = document.getElementById(`url-${index}`)
+        input.select()
+        navigator.clipboard.writeText(input.value)
+
+        const btn = input.nextElementSibling
+        const originalText = btn.textContent
+        btn.textContent = 'Copied!'
+        setTimeout(() => {
+          btn.textContent = originalText
+        }, 2000)
+      }
+
+      uploadAnother.addEventListener('click', reset)
+
+      function reset() {
+        selectedFiles = []
+        fileInput.value = ''
+        uploadArea.style.display = 'flex'
+        preview.style.display = 'none'
+        result.style.display = 'none'
+        loading.style.display = 'none'
+        previewGrid.innerHTML = ''
+        resultsContainer.innerHTML = ''
+      }
+    </script>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 600px;
+      }
+
+      .upload-box {
+        background: white;
+        border-radius: 16px;
+        padding: 3rem;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      }
+
+      h1 {
+        font-size: 2rem;
+        color: #1f2937;
+        margin-bottom: 0.5rem;
+        text-align: center;
+      }
+
+      .subtitle {
+        color: #6b7280;
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+
+      .upload-area {
+        border: 3px dashed #d1d5db;
+        border-radius: 12px;
+        padding: 3rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+        background: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .upload-area:hover {
+        border-color: #3b82f6;
+        background: #eff6ff;
+      }
+
+      .upload-content svg {
+        color: #9ca3af;
+        margin-bottom: 1rem;
+      }
+
+      .upload-text {
+        font-size: 1.125rem;
+        color: #374151;
+        margin-bottom: 0.5rem;
+        font-weight: 500;
+      }
+
+      .upload-hint {
+        color: #9ca3af;
+        font-size: 0.875rem;
+      }
+
+      #preview {
+        text-align: center;
+      }
+
+      .preview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .preview-item {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+
+      .preview-item img {
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+      }
+
+      .remove-btn {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 24px;
+        height: 24px;
+        background: #ef4444;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 18px;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .remove-btn:hover {
+        background: #dc2626;
+      }
+
+      .btn-upload {
+        width: 100%;
+        padding: 1rem;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .btn-upload:hover {
+        background: #2563eb;
+      }
+
+      #loading {
+        text-align: center;
+        padding: 2rem;
+      }
+
+      .spinner {
+        width: 48px;
+        height: 48px;
+        border: 4px solid #e5e7eb;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1rem;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      #result {
+        text-align: center;
+      }
+
+      .success-message {
+        margin-bottom: 2rem;
+      }
+
+      .success-message svg {
+        color: #10b981;
+        margin-bottom: 1rem;
+      }
+
+      .success-message h2 {
+        color: #10b981;
+        font-size: 1.5rem;
+      }
+
+      .upload-count {
+        color: #6b7280;
+        margin-top: 0.5rem;
+      }
+
+      .results-container {
+        max-height: 500px;
+        overflow-y: auto;
+        margin-bottom: 1.5rem;
+      }
+
+      .result-item {
+        background: #f9fafb;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+      }
+
+      .result-item img {
+        width: 100px;
+        height: 100px;
+        object-fit: cover;
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+
+      .result-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .image-name {
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 0.5rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .url-input-group {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .url-input-group input {
+        flex: 1;
+        padding: 0.75rem;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-family: monospace;
+      }
+
+      .btn-copy {
+        padding: 0.75rem 1.5rem;
+        background: #10b981;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .btn-copy:hover {
+        background: #059669;
+      }
+
+      .btn-secondary {
+        width: 100%;
+        padding: 1rem;
+        background: #6b7280;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+
+      .btn-secondary:hover {
+        background: #4b5563;
+      }
+    </style>
+  </body>
+</html>

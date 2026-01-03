@@ -1,0 +1,308 @@
+---
+import { SITE } from '@/consts'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Admin Dashboard - {SITE.title}</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f5f5f5;
+      }
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      .header {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .nav {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      .nav a {
+        padding: 0.5rem 1rem;
+        background: #3b82f6;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+        transition: background 0.2s;
+      }
+      .nav a:hover {
+        background: #2563eb;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+      }
+      .stat-card {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .stat-card h3 {
+        color: #6b7280;
+        font-size: 0.875rem;
+        margin-bottom: 0.5rem;
+      }
+      .stat-card .number {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #1f2937;
+      }
+      .blogs-section {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .blogs-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+      }
+      .search-box {
+        padding: 0.5rem 1rem;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        width: 300px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        padding: 1rem;
+        background: #f9fafb;
+        font-weight: 600;
+        color: #374151;
+        border-bottom: 2px solid #e5e7eb;
+      }
+      td {
+        padding: 1rem;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .status {
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      .status.published {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .status.draft {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .actions {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+      }
+      .btn-edit {
+        background: #3b82f6;
+        color: white;
+      }
+      .btn-edit:hover {
+        background: #2563eb;
+      }
+      .btn-delete {
+        background: #ef4444;
+        color: white;
+      }
+      .btn-delete:hover {
+        background: #dc2626;
+      }
+      .loading {
+        text-align: center;
+        padding: 2rem;
+        color: #6b7280;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Admin Dashboard</h1>
+        <div class="nav">
+          <a href="/admin/create">Create New Post</a>
+          <a href="/admin/images">Manage Images</a>
+          <a href="/">View Site</a>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card">
+          <h3>Total Posts</h3>
+          <div class="number" id="totalPosts">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Published</h3>
+          <div class="number" id="publishedPosts">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Drafts</h3>
+          <div class="number" id="draftPosts">0</div>
+        </div>
+        <div class="stat-card">
+          <h3>Total Views</h3>
+          <div class="number" id="totalViews">0</div>
+        </div>
+      </div>
+
+      <div class="blogs-section">
+        <div class="blogs-header">
+          <h2>All Blog Posts</h2>
+          <input
+            type="text"
+            id="searchBox"
+            class="search-box"
+            placeholder="Search blogs..."
+          />
+        </div>
+
+        <div id="loading" class="loading">Loading blogs...</div>
+
+        <table id="blogsTable" style="display: none;">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Author</th>
+              <th>Status</th>
+              <th>Views</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="blogsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:5000/api'
+      let allBlogs = []
+
+      async function loadBlogs() {
+        try {
+          const response = await fetch(`${API_URL}/blogs?limit=100`)
+          const data = await response.json()
+
+          if (data.success) {
+            allBlogs = data.data
+            updateStats(allBlogs)
+            renderBlogs(allBlogs)
+            document.getElementById('loading').style.display = 'none'
+            document.getElementById('blogsTable').style.display = 'table'
+          }
+        } catch (error) {
+          document.getElementById('loading').textContent =
+            'Failed to load blogs. Make sure backend is running.'
+        }
+      }
+
+      function updateStats(blogs) {
+        const published = blogs.filter((b) => b.published).length
+        const totalViews = blogs.reduce((sum, b) => sum + b.views, 0)
+
+        document.getElementById('totalPosts').textContent = blogs.length
+        document.getElementById('publishedPosts').textContent = published
+        document.getElementById('draftPosts').textContent =
+          blogs.length - published
+        document.getElementById('totalViews').textContent = totalViews
+      }
+
+      function renderBlogs(blogs) {
+        const tbody = document.getElementById('blogsBody')
+        tbody.innerHTML = blogs
+          .map(
+            (blog) => `
+          <tr>
+            <td><strong>${blog.title}</strong></td>
+            <td>${blog.author}</td>
+            <td>
+              <span class="status ${blog.published ? 'published' : 'draft'}">
+                ${blog.published ? 'Published' : 'Draft'}
+              </span>
+            </td>
+            <td>${blog.views}</td>
+            <td>${new Date(blog.createdAt).toLocaleDateString()}</td>
+            <td>
+              <div class="actions">
+                <button class="btn btn-edit" onclick="editBlog('${blog._id}')">Edit</button>
+                <button class="btn btn-delete" onclick="deleteBlog('${blog._id}', '${blog.title}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `
+          )
+          .join('')
+      }
+
+      function editBlog(id) {
+        window.location.href = `/admin/edit?id=${id}`
+      }
+
+      async function deleteBlog(id, title) {
+        if (!confirm(`Are you sure you want to delete "${title}"?`)) return
+
+        try {
+          const response = await fetch(`${API_URL}/blogs/${id}`, {
+            method: 'DELETE',
+          })
+          const data = await response.json()
+
+          if (data.success) {
+            alert('Blog deleted successfully!')
+            loadBlogs()
+          } else {
+            alert('Failed to delete blog')
+          }
+        } catch (error) {
+          alert('Error deleting blog')
+        }
+      }
+
+      document.getElementById('searchBox').addEventListener('input', (e) => {
+        const search = e.target.value.toLowerCase()
+        const filtered = allBlogs.filter(
+          (blog) =>
+            blog.title.toLowerCase().includes(search) ||
+            blog.description.toLowerCase().includes(search) ||
+            blog.author.toLowerCase().includes(search)
+        )
+        renderBlogs(filtered)
+      })
+
+      loadBlogs()
+    </script>
+  </body>
+</html>

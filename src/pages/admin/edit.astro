@@ -1,0 +1,271 @@
+---
+import { SITE } from '@/consts'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Edit Blog - {SITE.title}</title>
+    <link rel="stylesheet" href="/admin-styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Edit Blog Post</h1>
+        <a href="/admin" class="btn-back">← Back to Dashboard</a>
+      </div>
+
+      <div id="loading">Loading blog...</div>
+
+      <form id="editForm" style="display: none;">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" name="title" required />
+        </div>
+
+        <div class="form-group">
+          <label>Slug</label>
+          <input type="text" name="slug" required />
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" required rows="3"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Content</label>
+          <textarea name="content" required rows="15"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Featured Image</label>
+          <input type="file" id="imageUpload" accept="image/*" />
+          <div id="currentImage"></div>
+          <div id="imagePreview"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Tags (comma separated)</label>
+          <input type="text" name="tags" />
+        </div>
+
+        <div class="form-group">
+          <label>
+            <input type="checkbox" name="published" />
+            Published
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Update Blog Post</button>
+      </form>
+
+      <div id="message"></div>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:5000/api'
+      const urlParams = new URLSearchParams(window.location.search)
+      const blogId = urlParams.get('id')
+      let currentBlog = null
+      let uploadedImage = null
+
+      async function loadBlog() {
+        try {
+          const response = await fetch(`${API_URL}/blogs/${blogId}`)
+          const data = await response.json()
+
+          if (data.success) {
+            currentBlog = data.data
+            populateForm(currentBlog)
+            document.getElementById('loading').style.display = 'none'
+            document.getElementById('editForm').style.display = 'block'
+          }
+        } catch (error) {
+          document.getElementById('loading').textContent = 'Failed to load blog'
+        }
+      }
+
+      function populateForm(blog) {
+        document.querySelector('[name="title"]').value = blog.title
+        document.querySelector('[name="slug"]').value = blog.slug
+        document.querySelector('[name="description"]').value = blog.description
+        document.querySelector('[name="content"]').value = blog.content
+        document.querySelector('[name="tags"]').value = blog.tags.join(', ')
+        document.querySelector('[name="published"]').checked = blog.published
+
+        if (blog.featuredImage) {
+          document.getElementById('currentImage').innerHTML = `
+            <div style="margin-top: 10px;">
+              <p>Current Image:</p>
+              <img src="${blog.featuredImage.url}" style="max-width: 300px; border-radius: 8px;" />
+            </div>
+          `
+        }
+      }
+
+      document
+        .getElementById('imageUpload')
+        ?.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0]
+          if (!file) return
+
+          const formData = new FormData()
+          formData.append('image', file)
+
+          try {
+            const response = await fetch(`${API_URL}/upload`, {
+              method: 'POST',
+              body: formData,
+            })
+            const result = await response.json()
+
+            if (result.success) {
+              uploadedImage = result.data
+              document.getElementById('imagePreview').innerHTML = `
+                <div style="margin-top: 10px;">
+                  <p>New Image:</p>
+                  <img src="${result.data.url}" style="max-width: 300px; border-radius: 8px;" />
+                </div>
+              `
+            }
+          } catch (error) {
+            alert('Failed to upload image')
+          }
+        })
+
+      document
+        .getElementById('editForm')
+        ?.addEventListener('submit', async (e) => {
+          e.preventDefault()
+
+          const formData = new FormData(e.target)
+          const tags = formData
+            .get('tags')
+            ?.toString()
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+
+          const blogData = {
+            title: formData.get('title'),
+            slug: formData.get('slug'),
+            description: formData.get('description'),
+            content: formData.get('content'),
+            tags: tags || [],
+            published: formData.get('published') === 'on',
+          }
+
+          if (uploadedImage) {
+            blogData.featuredImage = uploadedImage
+          }
+
+          try {
+            const response = await fetch(`${API_URL}/blogs/${blogId}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(blogData),
+            })
+            const result = await response.json()
+
+            const messageDiv = document.getElementById('message')
+            if (result.success) {
+              messageDiv.innerHTML =
+                '<p style="color: green;">Blog updated successfully!</p>'
+              setTimeout(() => {
+                window.location.href = '/admin'
+              }, 1500)
+            } else {
+              messageDiv.innerHTML = `<p style="color: red;">Error: ${result.error}</p>`
+            }
+          } catch (error) {
+            document.getElementById('message').innerHTML =
+              '<p style="color: red;">Failed to update blog</p>'
+          }
+        })
+
+      if (blogId) {
+        loadBlog()
+      } else {
+        document.getElementById('loading').textContent = 'No blog ID provided'
+      }
+    </script>
+
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f5f5f5;
+        margin: 0;
+        padding: 0;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .btn-back {
+        padding: 0.5rem 1rem;
+        background: #6b7280;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+      #editForm {
+        background: white;
+        padding: 2rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .form-group {
+        margin-bottom: 1.5rem;
+      }
+      label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+      }
+      input[type='text'],
+      textarea {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 1rem;
+      }
+      input[type='file'] {
+        width: 100%;
+        padding: 0.5rem;
+      }
+      .btn {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .btn-primary {
+        background: #3b82f6;
+        color: white;
+      }
+      .btn-primary:hover {
+        background: #2563eb;
+      }
+      #loading {
+        text-align: center;
+        padding: 2rem;
+        color: #6b7280;
+      }
+    </style>
+  </body>
+</html>

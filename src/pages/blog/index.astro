@@ -1,0 +1,128 @@
+---
+import Breadcrumbs from '@/components/Breadcrumbs.astro'
+import PageHead from '@/components/PageHead.astro'
+import PaginationComponent from '@/components/ui/pagination'
+import Layout from '@/layouts/Layout.astro'
+import { getAllBlogs } from '@/lib/api'
+import { Icon } from 'astro-icon/components'
+
+export const prerender = false
+
+const currentPage = Number(Astro.url.searchParams.get('page') || '1')
+const limit = 10
+
+let blogs: any[] = []
+let totalPages = 1
+let error: string | null = null
+
+try {
+  const response = await getAllBlogs(currentPage, limit, true)
+  if (response.success) {
+    blogs = response.data
+    totalPages = response.totalPages
+  } else {
+    error = 'Failed to fetch blogs'
+  }
+} catch (e) {
+  error = 'Failed to connect to API'
+}
+
+// Group blogs by year
+const postsByYear = blogs.reduce((acc, blog) => {
+  const year = new Date(blog.createdAt).getFullYear().toString()
+  if (!acc[year]) acc[year] = []
+  acc[year].push(blog)
+  return acc
+}, {})
+
+const years = Object.keys(postsByYear).sort((a, b) => parseInt(b) - parseInt(a))
+---
+
+<Layout class="max-w-3xl">
+  <PageHead slot="head" title="Blog" />
+  <Breadcrumbs
+    items={[
+      { label: 'Blog', href: '/blog', icon: 'lucide:library-big' },
+      { label: `Page ${currentPage}`, icon: 'lucide:book-copy' },
+    ]}
+  />
+
+  {error && <p class="text-red-600 mb-4">{error}</p>}
+
+  <div class="flex min-h-[calc(100vh-18rem)] flex-col gap-y-8">
+    {
+      years.map((year) => (
+        <section class="flex flex-col gap-y-4">
+          <div class="font-medium">{year}</div>
+          <ul class="flex flex-col gap-4">
+            {postsByYear[year].map((blog) => (
+              <li>
+                <article class="flex gap-4 rounded-lg border p-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                  <a href={`/blog/${blog.slug}`} class="group flex gap-4 w-full">
+                    {blog.featuredImage && (
+                      <div class="flex-shrink-0">
+                        <img
+                          src={blog.featuredImage.url}
+                          alt={blog.title}
+                          class="w-24 h-24 object-cover rounded-lg"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                    )}
+                    <div class="flex-1 flex flex-col gap-2">
+                      <h2 class="text-xl font-semibold group-hover:text-blue-600 transition-colors">
+                        {blog.title}
+                      </h2>
+                      <p class="text-sm text-gray-600 dark:text-gray-400">
+                        {blog.description}
+                      </p>
+                      <div class="flex items-center gap-4 text-xs text-gray-500 mt-auto">
+                        <div class="flex items-center gap-1">
+                          <Icon name="lucide:calendar" class="size-3" />
+                          <time datetime={blog.createdAt}>
+                            {new Date(blog.createdAt).toLocaleDateString('en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </time>
+                        </div>
+                        <div class="flex items-center gap-1">
+                          <Icon name="lucide:eye" class="size-3" />
+                          <span>{blog.views} views</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                          <Icon name="lucide:clock" class="size-3" />
+                          <span>{blog.readingTime} min read</span>
+                        </div>
+                      </div>
+                      {blog.tags.length > 0 && (
+                        <div class="flex flex-wrap gap-2 mt-2">
+                          {blog.tags.map((tag) => (
+                            <span class="rounded bg-gray-200 dark:bg-gray-700 px-2 py-1 text-xs">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </a>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+
+  {totalPages > 1 && (
+    <PaginationComponent
+      currentPage={currentPage}
+      totalPages={totalPages}
+      baseUrl="/blog/"
+      client:load
+    />
+  )}
+</Layout>

@@ -1,0 +1,185 @@
+---
+import { SITE } from '@/consts'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Create Blog - {SITE.title}</title>
+  </head>
+  <body>
+    <div class="container mx-auto max-w-4xl p-8">
+      <h1 class="mb-8 text-3xl font-bold">Create New Blog Post</h1>
+
+      <form id="blogForm" class="space-y-6">
+        <div>
+          <label class="block text-sm font-medium">Title</label>
+          <input
+            type="text"
+            name="title"
+            required
+            class="mt-1 w-full rounded border p-2"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Slug</label>
+          <input
+            type="text"
+            name="slug"
+            required
+            class="mt-1 w-full rounded border p-2"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Description</label>
+          <textarea
+            name="description"
+            required
+            rows="3"
+            class="mt-1 w-full rounded border p-2"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Content</label>
+          <textarea
+            name="content"
+            required
+            rows="10"
+            class="mt-1 w-full rounded border p-2"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Featured Image</label>
+          <input
+            type="file"
+            id="imageUpload"
+            accept="image/*"
+            class="mt-1 w-full rounded border p-2"
+          />
+          <div id="imagePreview" class="mt-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium">Tags (comma separated)</label
+          >
+          <input
+            type="text"
+            name="tags"
+            placeholder="tech, nodejs, mongodb"
+            class="mt-1 w-full rounded border p-2"
+          />
+        </div>
+
+        <div>
+          <label class="flex items-center">
+            <input type="checkbox" name="published" class="mr-2" />
+            <span class="text-sm font-medium">Publish immediately</span>
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          class="rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700"
+        >
+          Create Blog Post
+        </button>
+      </form>
+
+      <div id="message" class="mt-4"></div>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:5000/api'
+      let uploadedImage = null
+
+      // Handle image upload
+      document
+        .getElementById('imageUpload')
+        ?.addEventListener('change', async (e) => {
+          const file = (e.target as HTMLInputElement).files?.[0]
+          if (!file) return
+
+          const formData = new FormData()
+          formData.append('image', file)
+
+          try {
+            const response = await fetch(`${API_URL}/upload`, {
+              method: 'POST',
+              body: formData,
+            })
+            const result = await response.json()
+
+            if (result.success) {
+              uploadedImage = result.data
+              const preview = document.getElementById('imagePreview')
+              if (preview) {
+                preview.innerHTML = `<img src="${result.data.url}" class="max-w-xs rounded" />`
+              }
+            }
+          } catch (error) {
+            alert('Failed to upload image')
+          }
+        })
+
+      // Handle form submission
+      document
+        .getElementById('blogForm')
+        ?.addEventListener('submit', async (e) => {
+          e.preventDefault()
+
+          const formData = new FormData(e.target as HTMLFormElement)
+          const tags = formData
+            .get('tags')
+            ?.toString()
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+
+          const blogData = {
+            title: formData.get('title'),
+            slug: formData.get('slug'),
+            description: formData.get('description'),
+            content: formData.get('content'),
+            tags: tags || [],
+            published: formData.get('published') === 'on',
+            featuredImage: uploadedImage,
+          }
+
+          try {
+            const response = await fetch(`${API_URL}/blogs`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(blogData),
+            })
+            const result = await response.json()
+
+            const messageDiv = document.getElementById('message')
+            if (result.success && messageDiv) {
+              messageDiv.innerHTML =
+                '<p class="text-green-600">Blog created successfully!</p>'
+              ;(e.target as HTMLFormElement).reset()
+              uploadedImage = null
+              document.getElementById('imagePreview')!.innerHTML = ''
+            } else if (messageDiv) {
+              messageDiv.innerHTML = `<p class="text-red-600">Error: ${result.error}</p>`
+            }
+          } catch (error) {
+            const messageDiv = document.getElementById('message')
+            if (messageDiv) {
+              messageDiv.innerHTML =
+                '<p class="text-red-600">Failed to create blog</p>'
+            }
+          }
+        })
+    </script>
+
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,210 @@
+---
+import { SITE } from '@/consts'
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Manage Images - {SITE.title}</title>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>Image Manager</h1>
+        <a href="/admin" class="btn-back">← Back to Dashboard</a>
+      </div>
+
+      <div class="upload-section">
+        <h2>Upload New Image</h2>
+        <input type="file" id="imageUpload" accept="image/*" multiple />
+        <button id="uploadBtn" class="btn btn-primary">Upload Images</button>
+        <div id="uploadProgress"></div>
+      </div>
+
+      <div class="images-section">
+        <h2>Uploaded Images</h2>
+        <div id="imagesGrid"></div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:5000/api'
+      let uploadedImages = []
+
+      document.getElementById('uploadBtn')?.addEventListener('click', async () => {
+        const fileInput = document.getElementById('imageUpload')
+        const files = fileInput.files
+
+        if (!files || files.length === 0) {
+          alert('Please select images to upload')
+          return
+        }
+
+        const progress = document.getElementById('uploadProgress')
+        progress.innerHTML = '<p>Uploading...</p>'
+
+        for (let i = 0; i < files.length; i++) {
+          const formData = new FormData()
+          formData.append('image', files[i])
+
+          try {
+            const response = await fetch(`${API_URL}/upload`, {
+              method: 'POST',
+              body: formData,
+            })
+            const result = await response.json()
+
+            if (result.success) {
+              uploadedImages.push(result.data)
+              progress.innerHTML += `<p style="color: green;">✓ ${files[i].name} uploaded</p>`
+            }
+          } catch (error) {
+            progress.innerHTML += `<p style="color: red;">✗ ${files[i].name} failed</p>`
+          }
+        }
+
+        fileInput.value = ''
+        renderImages()
+      })
+
+      function renderImages() {
+        const grid = document.getElementById('imagesGrid')
+        grid.innerHTML = uploadedImages
+          .map(
+            (img) => `
+          <div class="image-card">
+            <img src="${img.url}" alt="Uploaded image" />
+            <div class="image-info">
+              <input type="text" value="${img.url}" readonly onclick="this.select()" />
+              <button onclick="copyUrl('${img.url}')" class="btn-copy">Copy URL</button>
+              <button onclick="deleteImage('${img.publicId}')" class="btn-delete">Delete</button>
+            </div>
+          </div>
+        `
+          )
+          .join('')
+      }
+
+      function copyUrl(url) {
+        navigator.clipboard.writeText(url)
+        alert('URL copied to clipboard!')
+      }
+
+      async function deleteImage(publicId) {
+        if (!confirm('Delete this image?')) return
+
+        try {
+          const response = await fetch(`${API_URL}/upload/${publicId}`, {
+            method: 'DELETE',
+          })
+          const result = await response.json()
+
+          if (result.success) {
+            uploadedImages = uploadedImages.filter(
+              (img) => img.publicId !== publicId
+            )
+            renderImages()
+            alert('Image deleted!')
+          }
+        } catch (error) {
+          alert('Failed to delete image')
+        }
+      }
+    </script>
+
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f5f5f5;
+        margin: 0;
+        padding: 0;
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .btn-back {
+        padding: 0.5rem 1rem;
+        background: #6b7280;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+      .upload-section,
+      .images-section {
+        background: white;
+        padding: 2rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+      .btn {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        margin-left: 1rem;
+      }
+      .btn-primary {
+        background: #3b82f6;
+        color: white;
+      }
+      #imagesGrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+      }
+      .image-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .image-card img {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+      }
+      .image-info {
+        padding: 1rem;
+      }
+      .image-info input {
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid #d1d5db;
+        border-radius: 4px;
+        margin-bottom: 0.5rem;
+        font-size: 0.875rem;
+      }
+      .btn-copy,
+      .btn-delete {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        margin-right: 0.5rem;
+      }
+      .btn-copy {
+        background: #10b981;
+        color: white;
+      }
+      .btn-delete {
+        background: #ef4444;
+        color: white;
+      }
+    </style>
+  </body>
+</html>

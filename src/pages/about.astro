@@ -1,0 +1,72 @@
+---
+import Breadcrumbs from '@/components/Breadcrumbs.astro'
+import PageHead from '@/components/PageHead.astro'
+import Layout from '@/layouts/Layout.astro'
+---
+
+<Layout class="max-w-3xl">
+  <PageHead slot="head" title="About" />
+  <Breadcrumbs items={[{ label: 'About', icon: 'lucide:info' }]} />
+
+  <section>
+    <div class="min-w-full">
+      <!-- Profile Section -->
+      <div class="mb-16 flex flex-col md:flex-row gap-8 items-start">
+        <div class="flex-shrink-0">
+          <img 
+            src="https://res.cloudinary.com/dqcquraqu/image/upload/v1767440979/blog-images/dr5q32wgolx9ic1qrfja.jpg" 
+            alt="Profile Photo" 
+            class="w-48 h-48 rounded-full object-cover shadow-lg"
+          />
+        </div>
+        <div class="flex-1">
+          <h1 class="text-4xl font-bold mb-4">About Me</h1>
+          <p class="text-xl text-gray-600 dark:text-gray-400 leading-relaxed">
+            A self-taught developer from Nepal, currently in Grade 12 at Sushma Godawari. I learned to code during lockdown with my first laptop, and I've been building ever since.
+          </p>
+        </div>
+      </div>
+
+      <!-- Story Content -->
+      <div class="prose prose-lg dark:prose-invert max-w-none">
+        <h2>My Story</h2>
+        
+        <p>
+          My story begins at Standard School, where I studied from Grade 6 to 10. Those years weren't perfect, but they were real. I wasn't a topper, I wasn't the loudest, and I wasn't the most confident—but I had friends, teachers, and moments that shaped me in ways I didn't understand back then.
+        </p>
+        
+        <p>
+          Then the lockdown happened. Everything suddenly stopped. Life became quiet. And so did I.
+        </p>
+        
+        <p>
+          But in that silence, something new started inside me.
+        </p>
+        
+        <p>
+          I began making small YouTube videos, just experimenting with whatever I could. In Grade 9, I received my first laptop, and that single moment changed my entire direction. With that laptop, a normal student who used to pass or fail suddenly found a dream.
+        </p>
+        
+        <p>
+          I taught myself coding—slowly, painfully, but passionately. No fancy courses, no coaching, no one to guide me. Just me, my laptop, and the belief that I could be more than my grades.
+        </p>
+        
+        <p>
+          Along the way, I tried freelancing—video editing, graphic design, Canva designs—anything I could do to earn a little and learn a lot. And from that hard work, I earned my own bike, phone, gadgets, and most importantly, my confidence.
+        </p>
+        
+        <p>
+          Now I'm in Grade 12 at Sushma Godawari, still learning, still improving, still chasing the best version of myself. I may not be the top student academically, but I am someone who never stopped learning outside the classroom.
+        </p>
+        
+        <p>
+          My journey is not about marks—it's about growth.
+        </p>
+        
+        <p>
+          It's about fighting quietly, improving slowly, and proving to myself that dreams can start anywhere, even from a small room, during lockdown, with a simple laptop.
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

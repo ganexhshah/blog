@@ -1,0 +1,268 @@
+---
+import Breadcrumbs from '@/components/Breadcrumbs.astro'
+import PageHead from '@/components/PageHead.astro'
+import { badgeVariants } from '@/components/ui/badge'
+import Layout from '@/layouts/Layout.astro'
+import { getBlogBySlug } from '@/lib/api'
+import { Icon } from 'astro-icon/components'
+
+export const prerender = false
+
+export async function getStaticPaths() {
+  return []
+}
+
+const { slug } = Astro.params
+
+let blog: any = null
+let error: string | null = null
+
+try {
+  const response = await getBlogBySlug(slug!)
+  console.log('API Response:', response)
+  if (response.success) {
+    blog = response.data
+  } else {
+    error = response.error
+  }
+} catch (e: any) {
+  console.error('API Error:', e)
+  error = 'Failed to fetch blog: ' + e.message
+}
+
+// Debug: show error instead of redirecting
+if (!blog) {
+  console.log('No blog found, error:', error)
+}
+
+// Generate table of contents from content
+const generateTOC = (content: string) => {
+  const headingRegex = /<h([1-6])[^>]*>(.*?)<\/h[1-6]>/gi
+  const headings = []
+  let match
+  
+  while ((match = headingRegex.exec(content)) !== null) {
+    const level = parseInt(match[1])
+    const text = match[2].replace(/<[^>]*>/g, '') // Remove HTML tags
+    const id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    headings.push({ level, text, id })
+  }
+  
+  return headings
+}
+
+const tableOfContents = blog ? generateTOC(blog.content) : []
+---
+
+<Layout class="max-w-4xl">
+  {blog ? (
+    <>
+      <PageHead slot="head" title={blog.title} description={blog.description} />
+      
+      <Breadcrumbs
+        items={[
+          { href: '/blog', label: 'Blog', icon: 'lucide:library-big' },
+          { href: `/blog/${blog.slug}`, label: blog.title, icon: 'lucide:book-open-text' },
+        ]}
+      />
+
+      {blog.featuredImage && (
+        <div class="relative mb-8">
+          <img
+            src={blog.featuredImage.url}
+            alt={blog.title}
+            class="w-full rounded-lg object-cover max-h-96"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="absolute inset-0 bg-black bg-opacity-30 rounded-lg flex items-end">
+            <div class="p-6 text-white">
+              <h1 class="text-4xl font-bold leading-tight mb-4 drop-shadow-lg">{blog.title}</h1>
+              <div class="flex flex-wrap items-center gap-4 text-sm drop-shadow">
+                <div class="flex items-center gap-1">
+                  <Icon name="lucide:user" class="size-4" />
+                  <span>By {blog.author}</span>
+                </div>
+                <span>•</span>
+                <div class="flex items-center gap-1">
+                  <Icon name="lucide:calendar" class="size-4" />
+                  <time datetime={blog.createdAt}>
+                    {new Date(blog.createdAt).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </time>
+                </div>
+                <span>•</span>
+                <div class="flex items-center gap-1">
+                  <Icon name="lucide:eye" class="size-4" />
+                  <span>{blog.views} views</span>
+                </div>
+                <span>•</span>
+                <div class="flex items-center gap-1">
+                  <Icon name="lucide:clock" class="size-4" />
+                  <span>{blog.readingTime} min read</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <!-- Table of Contents -->
+        {tableOfContents.length > 0 && (
+          <aside class="lg:col-span-1 order-2 lg:order-1">
+            <div class="sticky top-8">
+              <div class="rounded-lg border p-4">
+                <h3 class="font-semibold mb-3 flex items-center gap-2">
+                  <Icon name="lucide:list" class="size-4" />
+                  Table of Contents
+                </h3>
+                <nav class="space-y-2">
+                  {tableOfContents.map((heading) => (
+                    <a
+                      href={`#${heading.id}`}
+                      class={`block text-sm hover:text-blue-600 transition-colors ${
+                        heading.level === 1 ? 'font-medium' :
+                        heading.level === 2 ? 'ml-2' :
+                        heading.level === 3 ? 'ml-4' :
+                        heading.level === 4 ? 'ml-6' :
+                        heading.level === 5 ? 'ml-8' : 'ml-10'
+                      }`}
+                    >
+                      {heading.text}
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        <!-- Main Content -->
+        <main class={`${tableOfContents.length > 0 ? 'lg:col-span-3' : 'lg:col-span-4'} order-1 lg:order-2`}>
+          <article class="flex flex-col gap-6">
+            {!blog.featuredImage && (
+              <header class="text-center">
+                <h1 class="mb-4 text-4xl font-bold leading-tight">{blog.title}</h1>
+                
+                <div class="text-muted-foreground mb-4 flex flex-wrap items-center justify-center gap-4 text-sm">
+                  <div class="flex items-center gap-1">
+                    <Icon name="lucide:user" class="size-4" />
+                    <span>By {blog.author}</span>
+                  </div>
+                  <span>•</span>
+                  <div class="flex items-center gap-1">
+                    <Icon name="lucide:calendar" class="size-4" />
+                    <time datetime={blog.createdAt}>
+                      {new Date(blog.createdAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </time>
+                  </div>
+                  <span>•</span>
+                  <div class="flex items-center gap-1">
+                    <Icon name="lucide:eye" class="size-4" />
+                    <span>{blog.views} views</span>
+                  </div>
+                  <span>•</span>
+                  <div class="flex items-center gap-1">
+                    <Icon name="lucide:clock" class="size-4" />
+                    <span>{blog.readingTime} min read</span>
+                  </div>
+                </div>
+
+                {blog.tags.length > 0 && (
+                  <div class="flex flex-wrap justify-center gap-2">
+                    {blog.tags.map((tag) => (
+                      <span class={badgeVariants({ variant: 'muted' })}>
+                        <Icon name="lucide:hash" class="size-3" />
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </header>
+            )}
+
+            <div class="prose prose-lg dark:prose-invert max-w-none">
+              <p class="text-xl text-gray-600 dark:text-gray-400 lead">{blog.description}</p>
+              <div set:html={blog.content.replace(/\n/g, '<br/>')} />
+            </div>
+
+            {blog.featuredImage && blog.tags.length > 0 && (
+              <div class="flex flex-wrap gap-2 mt-6">
+                <span class="text-sm font-medium">Tags:</span>
+                {blog.tags.map((tag) => (
+                  <span class={badgeVariants({ variant: 'muted' })}>
+                    <Icon name="lucide:hash" class="size-3" />
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </article>
+
+          <!-- Comments Section with Utterances -->
+          <section class="mt-12 border-t pt-8">
+            <h3 class="text-2xl font-bold mb-6 flex items-center gap-2">
+              <Icon name="lucide:message-circle" class="size-6" />
+              Comments
+            </h3>
+            
+            <!-- Utterances Comments -->
+            <div id="utterances-container">
+              <script
+                src="https://utteranc.es/client.js"
+                data-repo="your-username/your-repo"
+                data-issue-term="pathname"
+                data-theme="github-light"
+                data-crossorigin="anonymous"
+                async>
+              </script>
+            </div>
+
+            <!-- Script to handle theme switching -->
+            <script>
+              // Function to update Utterances theme
+              function updateUtterancesTheme() {
+                const iframe = document.querySelector('.utterances-frame');
+                if (iframe) {
+                  const theme = document.documentElement.getAttribute('data-theme') === 'dark' 
+                    ? 'github-dark' 
+                    : 'github-light';
+                  
+                  iframe.contentWindow.postMessage(
+                    { type: 'set-theme', theme: theme },
+                    'https://utteranc.es'
+                  );
+                }
+              }
+
+              // Listen for theme changes
+              const observer = new MutationObserver(updateUtterancesTheme);
+              observer.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-theme']
+              });
+
+              // Update theme when iframe loads
+              setTimeout(updateUtterancesTheme, 1000);
+            </script>
+          </section>
+        </main>
+      </div>
+    </>
+  ) : (
+    <div class="text-center py-12">
+      <h1 class="text-2xl font-bold mb-4">Blog Post Not Found</h1>
+      <p class="text-gray-600 mb-4">Slug: {slug}</p>
+      {error && <p class="text-red-600 mb-4">Error: {error}</p>}
+      <a href="/blog" class="text-blue-600 hover:underline">← Back to Blog</a>
+    </div>
+  )}
+</Layout>
