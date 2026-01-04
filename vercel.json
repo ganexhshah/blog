@@ -2,28 +2,29 @@
   "version": 2,
   "builds": [
     {
-      "src": "backend/src/server.js",
-      "use": "@vercel/node"
-    },
-    {
       "src": "package.json",
       "use": "@vercel/static-build",
       "config": {
-        "distDir": "dist"
+        "distDir": "dist/client"
       }
     }
   ],
+  "functions": {
+    "dist/server/entry.mjs": {
+      "runtime": "nodejs18.x"
+    }
+  },
   "routes": [
     {
+      "handle": "filesystem"
+    },
+    {
       "src": "/api/(.*)",
-      "dest": "backend/src/server.js"
+      "dest": "/dist/server/entry.mjs"
     },
     {
       "src": "/(.*)",
-      "dest": "/$1"
+      "dest": "/dist/server/entry.mjs"
     }
-  ],
-  "env": {
-    "NODE_ENV": "production"
-  }
+  ]
 }
