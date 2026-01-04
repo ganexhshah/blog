@@ -4,7 +4,7 @@ import mdx from '@astrojs/mdx'
 import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
 import icon from 'astro-icon'
-import node from '@astrojs/node'
+import vercel from '@astrojs/vercel/serverless'
 
 import { rehypeHeadingIds } from '@astrojs/markdown-remark'
 import expressiveCode from 'astro-expressive-code'
@@ -21,8 +21,8 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   output: 'server',
-  adapter: node({ mode: 'standalone' }),
-  site: 'https://astro-erudite.vercel.app',
+  adapter: vercel(),
+  site: 'https://blog-three-tan-48.vercel.app',
   integrations: [
     expressiveCode({
       themes: ['github-light', 'github-dark'],
